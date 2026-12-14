@@ -9,6 +9,7 @@ import { loadCatalogFromJson, runWave } from "./sim/m0.js";
 import { applyOffer, formatSeed, parseSeed, rollOffer } from "./sim/offer.js";
 import { scriptedOffer, tutorialStep } from "./ui/guide.js";
 import { advancePlayback, slowIntervals, walkActor } from "./render/playback.js";
+import { splatterCount, yokaiHeight } from "./render/draw.js";
 import { discoveryLabel } from "./save/profile.js";
 import {
   availableDifficulties,
@@ -87,7 +88,7 @@ const state = {
   undo: [],
   selectedCenser: 0,
   selectedSlot: null,
-  selectedInc: "rin_fuse",
+  selectedInc: null,
   armedCharm: null,
   charms: rewards.start.charms.slice(),
   tools: rewards.start.tools.slice(),
@@ -116,7 +117,21 @@ const state = {
   savedFinish: false,
   summaryDue: 0,
   copied: false,
+  runLeaks: 0,
+  purified: 0,
+  startKi: catalog.difficulty.usu.ki,
+  w4Open: false,
+  w4ShortUntil: 0,
+  tutBeat: "",
+  tutUntil: 0,
+  tutSlow: false,
+  tutFlags: {},
+  hintId: "",
+  hintUntil: 0,
+  waveNotes: [],
 };
+
+const query = new URLSearchParams(globalThis.location?.search || "");
 
 function namiOpen() {
   return availableDifficulties(profile).includes("nami");
@@ -303,6 +318,170 @@ function topIncense() {
   return best ? t(`incense.${best}.name`) : "";
 }
 
+const TUT_MASK = new Set(["g1", "g2", "g3", "g4", "g4b", "g5", "h1", "h2", "h3", "h4", "h5", "h6a", "h6b", "h7", "s1"]);
+const TUT_TARGET = {
+  g1: "card-oki_watashi",
+  g2: "slot-a1",
+  g3: "card-rin_fuse",
+  g4: "slot-a2",
+  g4b: "mark-a1",
+  g5: "btn-light",
+  c1: "band-glow",
+  c2: "slot-a2",
+  c3: "hud-ki",
+  s1: "btn-next",
+  h1: "band",
+  h2: "card-bou_okoshi",
+  h3: "slot-a3",
+  h4: "charm-iri",
+  h5: "slot-a3",
+  h6a: "card-bou_okoshi",
+  h6b: "slot-a4",
+  h7: "btn-light",
+};
+
+function tutTarget() {
+  if (!state.tutorial || !state.tutBeat) return null;
+  return TUT_TARGET[state.tutBeat] || null;
+}
+
+function bandText() {
+  if (state.notice && !state.tutBeat) return state.notice;
+  if (state.tutBeat && state.tutorial) {
+    const key = `tut.${state.tutBeat}`;
+    const line = t(key);
+    if (line !== key) return line;
+  }
+  if (state.w4ShortUntil && performance.now() < state.w4ShortUntil) return t("w4.short");
+  if (state.hintUntil && performance.now() < state.hintUntil) {
+    const hint = t(`tut.${state.hintId}`);
+    if (hint !== `tut.${state.hintId}`) return hint;
+  }
+  if (state.selectedInc && state.mode === "prep" && !TUT_MASK.has(state.tutBeat)) return incenseDetail(state.selectedInc);
+  if ((state.mode === "burn" || state.mode === "replay") && state.battle && !state.tutBeat) {
+    const done = state.battle.events.filter((event) => event.type === "purify" && event.t <= state.playT + 1e-9).length;
+    const all = state.battle.events.filter((event) => event.type === "spawn").length;
+    return `${t("proto.purified")} ${done}/${all}`;
+  }
+  return state.coming || "";
+}
+
+function tickTutorial(now) {
+  if (!state.tutorial) return;
+  if ((state.tutBeat === "g4b" || state.tutBeat === "h1" || state.tutBeat === "c1" || state.tutBeat === "c2" || state.tutBeat === "c3" || state.tutBeat === "c4" || state.tutBeat === "c5") && state.tutUntil && now >= state.tutUntil) {
+    const next = { g4b: "g5", h1: "h2", c1: "watch", c2: "watch", c3: "watch", c4: "watch", c5: "watch" };
+    state.tutBeat = next[state.tutBeat] || "watch";
+    state.tutUntil = 0;
+  }
+  if (!state.battle || state.mode !== "burn") {
+    state.tutSlow = false;
+    return;
+  }
+  const events = state.battle.events;
+  const seen = (type, pred) => events.some((event) => event.type === type && event.t <= state.playT + 1e-9 && (!pred || pred(event)));
+  if (state.wave === 1) {
+    if (state.tutBeat === "watch" && !state.tutFlags.c1 && seen("damage")) {
+      state.tutFlags.c1 = true;
+      state.tutBeat = "c1";
+      state.tutUntil = now + 2500;
+    }
+    if (state.tutBeat === "watch" && state.tutFlags.c1 && !state.tutFlags.c2 && seen("light", (event) => event.censer === 0 && event.slot === 1)) {
+      state.tutFlags.c2 = true;
+      state.tutBeat = "c2";
+      state.tutUntil = now + 2500;
+    }
+    const approaching = playback().actors.some((actor) => actor.y >= 90 && actor.endKind === "reach");
+    state.tutSlow = approaching && !state.tutFlags.c3done;
+    if (state.tutSlow) state.tutFlags.sawSlow = true;
+    if (state.tutFlags.c1 && approaching && (state.tutBeat === "watch" || state.tutBeat === "c2")) state.tutBeat = "c3";
+  }
+  if (state.wave === 2 && state.tutBeat === "watch") {
+    if (!state.tutFlags.c4 && seen("wait", (event) => event.censer === 0 && event.slot === 2)) {
+      state.tutFlags.c4 = true;
+      state.tutBeat = "c4";
+      state.tutUntil = now + 2500;
+    } else if (state.tutFlags.c4 && !state.tutFlags.c5 && seen("light", (event) => event.censer === 0 && event.slot === 2)) {
+      state.tutFlags.c5 = true;
+      state.tutBeat = "c5";
+      state.tutUntil = now + 2500;
+    }
+  }
+}
+
+function smokeTagText() {
+  if (state.tutBeat === "c1") return t("band.smoke1");
+  if (state.tutorial) return "";
+  if (state.mode === "prep" && state.selectedInc) return state.selectedCenser === 1 ? t("band.smoke2") : t("band.smoke1");
+  if ((state.mode === "burn" || state.mode === "replay") && state.battle) {
+    const lit = burningSlot();
+    if (lit) return lit.censer === 1 ? t("band.smoke2") : t("band.smoke1");
+  }
+  return "";
+}
+
+function showHint(id) {
+  if (!id || !profile) return;
+  const seen = profile.progress.hintsSeen || (profile.progress.hintsSeen = []);
+  if (seen.includes(id)) return;
+  if (state.tutorial && TUT_MASK.has(state.tutBeat)) return;
+  if (!state.hintQueue) state.hintQueue = [];
+  if (state.hintQueue.includes(id)) return;
+  if (state.hintUntil && performance.now() < state.hintUntil) {
+    state.hintQueue.push(id);
+    return;
+  }
+  seen.push(id);
+  state.hintId = id;
+  state.hintUntil = performance.now() + 3000;
+  void persist();
+}
+
+function incenseDetail(id) {
+  const spec = incense[id];
+  const burn = spec?.burn ? `${spec.burn}${t("proto.clock")}` : "";
+  const head = `${t(`incense.${id}.name`)}　${t(`sei.${spec.sei}`)}・${t(`kind.${spec.kind}`)}　${burn}`;
+  const good = t(`incense.${id}.good`);
+  return `${head}\n${t(`incense.${id}.desc`)}｜${t("band.good")}${good}`;
+}
+
+function waveReason(battle, placed) {
+  const stateOf = (censer) => {
+    const row = placed[censer] || [];
+    if (!row.some(Boolean)) return "burnt";
+    let mode = "unlit";
+    for (const event of battle.events) {
+      if (event.censer !== censer) continue;
+      if (event.type === "light") mode = "burning";
+      else if (event.type === "burnout" || event.type === "return") mode = event.type === "return" ? "burning" : "burnt";
+      else if (event.type === "wait") mode = "waiting";
+    }
+    return mode;
+  };
+  const both = [stateOf(0), stateOf(1)];
+  if (both.every((mode) => mode === "burnt" || mode === "unlit")) return "burnt";
+  const kinds = (battle.leaks || []).map((leak) => leak.kind);
+  if (kinds.includes("uroomote")) return "immune";
+  if (kinds.includes("jinou")) return battle.events.some((event) => event.type === "phase") ? "boss2" : "boss1";
+  if (kinds.includes("maihogo")) return "fast";
+  if (kinds.includes("shimobai")) return "douse";
+  return "power";
+}
+
+function loseLine() {
+  if (state.runResult !== "lose") return "";
+  const note = [...(state.waveNotes || [])].reverse().find((item) => item.delta > 0) || state.waveNotes?.at(-1);
+  const id = note?.reason || "burnt";
+  return `${t(`cause.${id}`)} ${t(`cause.${id}.fix`)}`.trim();
+}
+
+function starCount() {
+  if (state.runResult !== "win") return 0;
+  const ki = Math.max(0, state.ki);
+  if (ki >= (state.startKi || 1)) return 3;
+  if ((state.runLeaks || 0) === 0) return 2;
+  return 1;
+}
+
 function snapshot() {
   syncGuide(performance.now());
   const view = state.mode === "title" ? { ki: state.ki, censers: emptyCensers(), actors: [] } : playback();
@@ -319,7 +498,7 @@ function snapshot() {
     difficulty: state.mode === "title" ? state.nextDifficulty : state.difficulty,
     nextDifficulty: state.nextDifficulty,
     namiUnlocked: namiOpen(),
-    showDifficulty: state.mode === "title" || profile.progress.tutorialDone,
+    showDifficulty: state.mode === "title" && profile.progress.tutorialDone,
     slots: state.slots,
     links: links(),
     selectedCenser: state.selectedCenser,
@@ -337,7 +516,29 @@ function snapshot() {
     timeline: timelineMarks(),
     clock: state.battle ? state.playT.toFixed(1) : "",
     playT: state.playT,
-    kiShown: state.mode === "prep" || state.mode === "reward" || state.mode === "result" || state.mode === "title" ? state.ki : view.ki,
+    kiShown: Math.max(0, state.mode === "prep" || state.mode === "reward" || state.mode === "result" || state.mode === "title" ? state.ki : view.ki),
+    kiFull: state.startKi,
+    band: bandText(),
+    tutTarget: tutTarget(),
+    tutMask: !!(state.tutorial && TUT_MASK.has(state.tutBeat)),
+    tutBeat: state.tutBeat || "",
+    showGlow: state.tutBeat === "c1",
+    smokeTag: smokeTagText(),
+    w4Short: !!(state.w4ShortUntil && performance.now() < state.w4ShortUntil),
+    w4Open: state.w4Open,
+    exampleNote: state.exampleNote || "",
+    orderNote: state.orderNote || "",
+    stars: starCount(),
+    loseLine: loseLine(),
+    waveNotes: state.waveNotes || [],
+    kiDrop: state.mode === "burn" || state.mode === "replay" ? view.kiDrop || "" : "",
+    purified: state.purified,
+    justUnlockedNami: state.justUnlockedNami,
+    onReplay: () => handlers.onReplay(),
+    onAdvance: () => handlers.onAdvance(),
+    onFresh: () => handlers.onFresh(),
+    onSame: () => handlers.onSameSeed(),
+    onTitle: () => handlers.onTitle(),
     battle: state.battle,
     offer: state.offer,
     picked: state.picked,
@@ -423,7 +624,7 @@ function frameView() {
     })),
     reduced: document.documentElement.dataset.motion === "reduced",
     altarFlash: !!view.altarFlash,
-    kiDrop: view.kiDrop || "",
+    kiDrop: state.mode === "burn" || state.mode === "replay" ? view.kiDrop || "" : "",
     phaseNote: view.phaseNote ? t("anno.phase") : "",
     entranceLabel: t("proto.entrance"),
     altarLabel: t("proto.altar"),
@@ -447,7 +648,7 @@ function startRun({ tutorial, seed, difficulty }) {
     undo: [],
     selectedCenser: 0,
     selectedSlot: null,
-    selectedInc: "rin_fuse",
+    selectedInc: null,
     armedCharm: null,
     charms: rewards.start.charms.slice(),
     tools: rewards.start.tools.slice(),
@@ -474,7 +675,23 @@ function startRun({ tutorial, seed, difficulty }) {
     savedFinish: false,
     summaryDue: 0,
     copied: false,
+    runLeaks: 0,
+    purified: 0,
+    startKi: catalog.difficulty[tutorial ? "usu" : diff].ki,
+    w4Open: false,
+    w4ShortUntil: 0,
+    exampleNote: "",
+    orderNote: "",
+    tutBeat: tutorial ? "g1" : "",
+    tutUntil: 0,
+    tutSlow: false,
+    tutFlags: {},
+    hintId: "",
+    hintUntil: 0,
+    waveNotes: [],
   });
+  if (tutorial) profile.progress.tutorialStage = "w1";
+  profile.progress.runsStarted = (profile.progress.runsStarted || 0) + 1;
   observeStock(profile, state.stock, state.charms);
   void persist();
   hud.update(snapshot());
@@ -493,8 +710,10 @@ const handlers = {
     renderer.draw(frameView());
   },
   onStart() {
-    if (!profile.progress.tutorialDone) startRun({ tutorial: true, seed: TUTORIAL_SEED, difficulty: "usu" });
-    else startRun({ tutorial: false, seed: freshSeed(), difficulty: state.nextDifficulty });
+    const tutorial = query.get("tut") === "0" ? false : !profile.progress.tutorialDone;
+    const seeded = query.get("seed");
+    const seed = tutorial ? TUTORIAL_SEED : seeded ? (parseSeed(seeded) ?? freshSeed()) : freshSeed();
+    startRun({ tutorial, seed, difficulty: tutorial ? "usu" : state.nextDifficulty });
   },
   onDifficulty(id) {
     if (state.mode !== "title") return;
@@ -517,8 +736,41 @@ const handlers = {
     hud.update(snapshot());
   },
   onGuideSkip() {
+    state.tutorial = false;
+    state.tutBeat = "";
+    state.tutSlow = false;
+    profile.progress.tutorialDone = true;
+    profile.progress.tutorialStage = "done";
+    profile.progress.hintsSeen = ["j1", "j2", "j2p", "j3", "j4", "j5"];
     state.guide.skipT5 = true;
+    void persist();
     hud.update(snapshot());
+  },
+  onMark() {
+    if (state.tutBeat === "g4b") state.tutBeat = "g5";
+    hud.update(snapshot());
+  },
+  onBand() {
+    if (state.w4ShortUntil && performance.now() < state.w4ShortUntil) {
+      state.w4ShortUntil = 0;
+      showHint("j4");
+    }
+    if (state.hintUntil && performance.now() < state.hintUntil) state.hintUntil = 0;
+    if (state.tutBeat === "h1" || state.tutBeat === "g4b") {
+      state.tutBeat = state.tutBeat === "h1" ? "h2" : "g5";
+      state.tutUntil = 0;
+    }
+    hud.update(snapshot());
+  },
+  onW4Ok() {
+    state.w4Open = false;
+    showHint("j4");
+    hud.update(snapshot());
+  },
+  onFit() {
+    if (!renderer) return;
+    renderer.resize();
+    renderer.draw(frameView());
   },
   onGuideNext() {
     state.guide.dismissedT13 = true;
@@ -526,21 +778,47 @@ const handlers = {
   },
   onSelect(id) {
     if (state.mode !== "prep") return;
-    state.selectedInc = id;
+    const turningOn = state.selectedInc !== id;
+    state.selectedInc = state.selectedInc === id ? null : id;
+    state.notice = "";
+    if (turningOn && state.selectedInc === id) {
+      if (state.tutBeat === "g1" && id === "oki_watashi") state.tutBeat = "g2";
+      else if (state.tutBeat === "g3" && id === "rin_fuse") state.tutBeat = "g4";
+      else if (state.tutBeat === "h2" && id === "bou_okoshi") state.tutBeat = "h3";
+      else if (state.tutBeat === "h6a" && id === "bou_okoshi") state.tutBeat = "h6b";
+    }
     hud.update(snapshot());
   },
   onSlot(censer, index) {
     if (state.mode !== "prep") return;
     const current = state.slots[censer][index];
-    if (current) {
+    if (state.tutBeat === "h5" && censer === 0 && index === 2 && current) {
+      current.charm = "iri";
+      state.armedCharm = null;
+      state.selectedInc = null;
+      state.tutBeat = "h6a";
+      hud.update(snapshot());
+      return;
+    }
+    if (!current && !state.selectedInc) {
+      state.notice = t("band.pickFirst");
+      hud.update(snapshot());
+      return;
+    }
+    if (current && !state.selectedInc) {
       state.selectedCenser = censer;
       state.selectedSlot = index;
-      state.selectedInc = current.inc;
       state.notice = "";
       hud.update(snapshot());
       return;
     }
-    if (used(state.selectedInc) >= (state.stock[state.selectedInc] || 0)) {
+    if (current && state.selectedInc === current.inc) {
+      state.selectedCenser = censer;
+      state.selectedSlot = index;
+      hud.update(snapshot());
+      return;
+    }
+    if (!state.selectedInc || used(state.selectedInc) >= (state.stock[state.selectedInc] || 0)) {
       state.notice = t("proto.noStock");
       hud.update(snapshot());
       return;
@@ -551,10 +829,23 @@ const handlers = {
     state.selectedSlot = index;
     state.armedCharm = null;
     state.notice = "";
+    if (state.selectedInc && used(state.selectedInc) >= (state.stock[state.selectedInc] || 0)) state.selectedInc = null;
+    if (state.tutBeat === "g2" && censer === 0 && index === 0) state.tutBeat = "g3";
+    else if (state.tutBeat === "g4" && censer === 0 && index === 1) {
+      state.tutBeat = "g4b";
+      state.tutUntil = performance.now() + 2500;
+    } else if (state.tutBeat === "h3" && censer === 0 && index === 2) state.tutBeat = "h4";
+    else if (state.tutBeat === "h6b" && censer === 0 && index === 3) state.tutBeat = "h7";
     hud.update(snapshot());
   },
   onCharm(id) {
     if (state.mode !== "prep") return;
+    if (state.tutBeat === "h4" && id === "iri") {
+      state.armedCharm = "iri";
+      state.tutBeat = "h5";
+      hud.update(snapshot());
+      return;
+    }
     const slot = state.selectedSlot == null ? null : state.slots[state.selectedCenser][state.selectedSlot];
     if (!slot) {
       state.armedCharm = state.armedCharm === id ? null : id;
@@ -582,6 +873,7 @@ const handlers = {
   },
   onBurn() {
     if (state.mode !== "prep") return;
+    if (state.tutBeat === "g5" || state.tutBeat === "h7") state.tutBeat = "watch";
     const diff = catalog.difficulty[state.difficulty];
     const before = state.ki;
     const placed = lines();
@@ -627,7 +919,7 @@ const handlers = {
   onBackSummary() {
     state.mode = "summary";
     seekPlay(state.battle.t);
-    if (state.battle.ki > 0) state.summaryDue = performance.now() + 4000;
+    state.summaryDue = 0;
     hud.update(snapshot());
   },
   onScrub(value) {
@@ -688,6 +980,8 @@ function openReward() {
       });
   state.picked = state.offer.ids[0];
   state.mode = "reward";
+  if (state.tutorial && state.wave === 1) state.tutBeat = "g6";
+  if (state.tutorial && state.wave === 2) state.tutBeat = "g7";
   hud.update(snapshot());
   renderer.draw(frameView());
 }
@@ -705,9 +999,17 @@ function confirmOffer() {
   void persist();
   state.offer = null;
   state.picked = null;
+  if (state.tutBeat === "g6" || state.tutBeat === "g7") state.tutBeat = "";
   state.wave += 1;
   state.mode = "prep";
   state.battle = null;
+  if (state.wave === 4) openW4();
+  else if (state.tutorial && state.wave === 2) {
+    state.tutBeat = "h1";
+    state.tutUntil = performance.now() + 3000;
+  } else if (state.wave === 3 && !(state.slots[1] || []).some(Boolean)) showHint("j1");
+  if ((state.charms || []).includes("machi")) showHint("j2");
+  if ((state.charms || []).includes("kaeri")) showHint("j2p");
   hud.update(snapshot());
   renderer.draw(frameView());
 }
@@ -734,17 +1036,73 @@ function enterResult(result) {
     state.justUnlockedNami = outcome.unlockedNami;
     state.savedFinish = true;
     state.nextDifficulty = state.difficulty;
+    if (state.tutorial) profile.progress.tutorialStage = "done";
     void persist();
   }
+  state.tutBeat = "";
+  state.tutSlow = false;
   hud.update(snapshot());
   renderer.draw(frameView());
+}
+
+function openW4() {
+  if ((profile.progress.runsStarted || 0) >= 2) {
+    state.w4Open = false;
+    state.w4ShortUntil = performance.now() + 3000;
+  } else {
+    state.w4Open = true;
+    state.w4ShortUntil = 0;
+  }
 }
 
 function finishBurn() {
   state.mode = "summary";
   seekPlay(state.battle.t);
+  state.runLeaks += state.battle.leaks.length;
+  state.purified += state.battle.events.filter((event) => event.type === "purify").length;
+  state.exampleNote = "";
+  state.orderNote = "";
+  if (state.tutorial && state.wave === 1 && state.battle.leaks.length) {
+    state.exampleNote = t("sum.example");
+    const reversed = lines().map((row) => {
+      const filled = [];
+      row.forEach((slot, index) => { if (slot) filled.push(index); });
+      const order = filled.map((index) => row[index]).reverse();
+      const next = row.slice();
+      filled.forEach((index, n) => { next[index] = order[n]; });
+      return next;
+    });
+    const alt = runWave(catalog, {
+      wave: 1,
+      censers: reversed,
+      ki: state.battle.kiBefore,
+      hpMul: catalog.difficulty[state.difficulty].hpMult,
+      tools: state.tools,
+    });
+    const purified = state.battle.events.filter((event) => event.type === "purify").length;
+    if (alt.leaks.length > state.battle.leaks.length) {
+      state.orderNote = t("sum.order").replace("{purified}", String(purified)).replace("{leaked}", String(alt.leaks.length));
+    }
+  }
+  if (state.tutorial && state.wave === 1) state.tutBeat = "s1";
+  else if (state.tutBeat === "watch") state.tutBeat = "";
+  const before = Math.max(0, state.ki);
+  const after = Math.max(0, state.battle.ki);
+  const counts = new Map();
+  let kind = "";
+  let bestN = -1;
+  for (const leak of state.battle.leaks || []) {
+    const n = (counts.get(leak.kind) || 0) + (leak.ki || 1);
+    counts.set(leak.kind, n);
+    if (n >= bestN) {
+      bestN = n;
+      kind = leak.kind;
+    }
+  }
+  state.waveNotes.push({ wave: state.wave, delta: before - after, reason: waveReason(state.battle, lines()), kind });
+  if ((state.battle.leaks || []).length >= 3) showHint("j5");
   if (profile.settings.sound) audio.play({ type: "end", result: state.battle.result });
-  state.summaryDue = state.battle.ki > 0 ? performance.now() + 4000 : 0;
+  state.summaryDue = 0;
   hud.update(snapshot());
   renderer.draw(frameView());
 }
@@ -900,7 +1258,12 @@ function burningSlot() {
 async function boot() {
   profileAdapter = browserProfileAdapter() || createMemoryAdapter();
   profile = await loadProfile(profileAdapter);
-  setLanguage(profile.settings.lang);
+  const lang = query.get("lang");
+  if ((lang === "en" || lang === "ja") && profile.settings.lang !== lang) {
+    profile.settings.lang = lang;
+    void persist();
+  }
+  setLanguage(profile.settings.lang === "en" ? "en" : "ja");
   applyChrome();
   state.ki = catalog.difficulty.usu.ki;
   hud = mountHud(document.querySelector("#app"), handlers, incenseIds);
@@ -921,6 +1284,87 @@ async function boot() {
     if (document.hidden) pauseForFocus();
   });
   hud.update(snapshot());
+  if (query.get("debug") === "1") {
+    const cell = (value) => {
+      if (!value) return null;
+      const [inc, charm] = String(value).split("+");
+      return charm ? { inc, charm } : { inc };
+    };
+    window.__koawase = {
+      state() {
+        const live = state.mode === "burn" || state.mode === "replay" ? playback().ki : state.ki;
+        return {
+          mode: state.mode,
+          wave: state.wave,
+          ki: Math.max(0, live),
+          selectedInc: state.selectedInc,
+          slots: state.slots.map((row) => row.map((slot) => (slot ? `${slot.inc}${slot.charm ? `+${slot.charm}` : ""}` : null))),
+          tutorial: !!state.tutorial,
+          w4: !!state.w4Open,
+        };
+      },
+      debug: {
+        setBoard(a, b) {
+          state.slots = [a, b].map((row) => {
+            const next = [null, null, null, null];
+            (row || []).forEach((value, index) => {
+              next[index] = cell(value);
+            });
+            return next;
+          });
+          state.w4Open = false;
+          state.selectedInc = null;
+          hud.update(snapshot());
+        },
+        grantAll() {
+          for (const id of incenseIds) state.stock[id] = 4;
+          state.charms = ["iri", "machi", "kaeri"];
+          hud.update(snapshot());
+        },
+        actors() {
+          const view = state.battle ? playback() : { actors: [] };
+          const w = hud.hall?.clientWidth || 1;
+          const h = hud.hall?.clientHeight || 1;
+          const lh = Math.max(40, h - 100);
+          return (view.actors || []).map((actor) => ({
+            id: actor.kind,
+            x: w * 0.5,
+            y: 30 + (actor.y / 100) * lh,
+            h: yokaiHeight(actor.kind, h),
+          }));
+        },
+        splatters() {
+          return splatterCount();
+        },
+        play() {
+          return { t: state.playT, slow: !!state.tutSlow, sawSlow: !!state.tutFlags.sawSlow, beat: state.tutBeat || "" };
+        },
+        bands() {
+          const view = state.battle ? playback() : { censers: [] };
+          const w = hud.hall?.clientWidth || 1;
+          const h = hud.hall?.clientHeight || 1;
+          const x = w * 0.15;
+          const lw = w * 0.7;
+          const top = 30;
+          const lh = Math.max(40, h - 30 - 62);
+          const yOf = (sim) => top + (Math.max(0, Math.min(100, sim)) / 100) * lh;
+          return (view.censers || []).flatMap((censer, index) => {
+            if (!censer.band) return [];
+            const y0 = yOf(censer.y - censer.band.half);
+            const y1 = yOf(censer.y + censer.band.half);
+            return [{
+              censer: index,
+              x,
+              y: y0,
+              w: lw,
+              h: Math.max(0, y1 - y0),
+              label: index === 1 ? t("band.smoke2") : t("band.smoke1"),
+            }];
+          });
+        },
+      },
+    };
+  }
   requestAnimationFrame(loop);
 }
 
@@ -932,9 +1376,23 @@ function loop(now) {
     frameDt = Math.min(100, frameDt);
     state.focusClamp = false;
   }
+  tickTutorial(now);
+  if (state.w4ShortUntil && now >= state.w4ShortUntil) {
+    state.w4ShortUntil = 0;
+    showHint("j4");
+  }
+  if (state.hintUntil && now >= state.hintUntil) {
+    state.hintUntil = 0;
+    const nextHint = state.hintQueue?.shift();
+    if (nextHint) showHint(nextHint);
+  }
   const playing = (state.mode === "burn" || state.mode === "replay") && !state.paused && !state.overlay;
+  if (playing && state.battle && !(profile.progress.hintsSeen || []).includes("j3")) {
+    const frost = playback().actors.some((actor) => actor.kind === "shimobai" && !actor.endKind && actor.y >= 16 && actor.y <= 84);
+    if (frost && (!state.tutBeat || state.tutBeat === "watch")) showHint("j3");
+  }
   if (playing && state.battle) {
-    const rate = state.mode === "replay" ? 1 : state.speed;
+    const rate = state.tutSlow ? 0.5 : state.mode === "replay" ? 1 : state.speed;
     const stepped = advancePlayback(
       {
         playTick: state.playTick,
@@ -950,15 +1408,27 @@ function loop(now) {
     state.playAcc = stepped.playAcc;
     state.playT = stepped.playT;
     if (stepped.done) {
-      if (state.mode === "burn") finishBurn();
-      else state.paused = true;
+      if (state.mode === "burn") {
+        const hold = state.tutorial && state.wave === 1 && !state.tutFlags.c3done;
+        if (hold) {
+          state.tutBeat = "c3";
+          state.tutSlow = false;
+          if (!state.tutFlags.c3) {
+            state.tutFlags.c3 = true;
+            state.tutUntil = now + 3000;
+          }
+          if (now >= state.tutUntil) {
+            state.tutFlags.c3done = true;
+            finishBurn();
+          }
+        } else finishBurn();
+      } else state.paused = true;
     }
   }
-  if (state.mode === "summary" && state.summaryDue && !state.overlay && now >= state.summaryDue) {
-    handlers.onAdvance();
-  }
+  renderer.resize();
   renderer.draw(frameView());
-  if (state.mode === "burn" || state.mode === "replay" || (state.tutorial && state.mode === "prep")) hud.update(snapshot());
+  const cue = (state.w4ShortUntil && now < state.w4ShortUntil + 400) || (state.hintUntil && now < state.hintUntil + 400);
+  if (playing || (state.tutorial && state.mode === "prep") || cue) hud.update(snapshot());
   requestAnimationFrame(loop);
 }
 
@@ -1076,13 +1546,14 @@ function playbackAt(result, placed, playT, kiStart) {
     const gone = actor.endT != null && actor.endT <= playT + 1e-9;
     let fade = null;
     let dot = false;
+    let ageSec = 0;
     if (gone) {
       if (actor.endKind === "reach" && playT - actor.endT < 0.45) {
         altarFlash = true;
         kiDrop = `−${actor.drop}`;
       }
       if (actor.endKind !== "purify") continue;
-      const ageSec = (playT - actor.endT) * (rules.msPerKoku / 1000);
+      ageSec = (playT - actor.endT) * (rules.msPerKoku / 1000);
       if (ageSec > 1) continue;
       if (ageSec <= 0.6) fade = 1 - ageSec / 0.6;
       else dot = true;
@@ -1113,6 +1584,8 @@ function playbackAt(result, placed, playT, kiStart) {
       y,
       fade,
       dot,
+      age: ageSec,
+      endKind: actor.endKind || "",
       slow,
       dmg: amount ? formatAmount(amount) : "",
     });

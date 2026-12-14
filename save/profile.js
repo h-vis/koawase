@@ -38,6 +38,9 @@ export function emptyProfile() {
     progress: {
       tutorialDone: false,
       finishedRuns: 0,
+      runsStarted: 0,
+      tutorialStage: "w1",
+      hintsSeen: [],
       difficultyUnlocked: ["usu"],
     },
     best: {
@@ -101,6 +104,9 @@ export function normalizeProfile(raw) {
   if (![1, 1.25, 1.5].includes(settings.textScale)) settings.textScale = 1;
   settings.speed = settings.speed === 2 ? 2 : 1;
   const progress = { ...blank.progress, ...(migrated.progress || {}) };
+  if (!Number.isInteger(progress.runsStarted) || progress.runsStarted < 0) progress.runsStarted = 0;
+  if (!Array.isArray(progress.hintsSeen)) progress.hintsSeen = [];
+  if (!progress.tutorialStage) progress.tutorialStage = progress.tutorialDone ? "done" : "w1";
   if (!Array.isArray(progress.difficultyUnlocked) || !progress.difficultyUnlocked.includes("usu")) {
     progress.difficultyUnlocked = ["usu"];
   }
@@ -143,6 +149,8 @@ export function finishRun(profile, record) {
 
 export function resetTutorial(profile) {
   profile.progress.tutorialDone = false;
+  profile.progress.tutorialStage = "w1";
+  profile.progress.hintsSeen = [];
   return profile;
 }
 

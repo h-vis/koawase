@@ -1,552 +1,671 @@
-import incense from "../data/incense.json" with { type: "json" };
 import { getLanguage, onLanguage, t } from "../i18n/index.js";
 
-function incenseSei(id) {
-  return incense[id]?.sei || "rin";
-}
-
 export function mountHud(root, handlers, incenseIds) {
-  const app = el("div", "playfield");
-  const sideL = el("aside", "side side-l");
-  const sideLTitle = el("h2");
-  const sideLBody = el("p");
-  sideL.append(sideLTitle, sideLBody);
-  const sideR = el("aside", "side side-r");
-  const sideRTitle = el("h2");
-  const sideRBody = el("p");
-  const sideRCodex = button("");
-  sideR.append(sideRTitle, sideRBody, sideRCodex);
-  sideRCodex.addEventListener("click", () => handlers.onCodex());
-  const scaler = el("div", "board-scaler");
-  const board = el("div", "board");
-  const header = el("header", "top");
-  const brand = el("div", "brand");
-  const title = el("h1", "title");
-  const kicker = el("p", "kicker");
-  brand.append(title, kicker);
-  const stats = el("div", "stats");
-  const ki = el("div", "stat");
-  const kiValue = el("b");
-  const kiLabel = el("span");
-  ki.append(kiValue, kiLabel);
-  const phase = el("div", "stat");
-  const phaseValue = el("b");
-  const phaseLabel = el("span");
-  phase.append(phaseValue, phaseLabel);
-  stats.append(ki, phase);
-  const lang = button("");
-  const codexBtn = button("");
-  const settingsBtn = button("");
-  header.append(brand, stats, codexBtn, settingsBtn, lang);
+  const shell = el("div", "shell");
+  shell.dataset.mode = "phone";
+  const panelL = el("aside", "panel");
+  const panelLTitle = el("h2");
+  const panelLBody = el("p");
+  panelL.append(panelLTitle, panelLBody);
+  const panelR = el("aside", "panel");
+  const panelRTitle = el("h2");
+  const panelRBody = el("p");
+  panelR.append(panelRTitle, panelRBody);
 
   const stage = el("div", "stage");
-  const canvas = el("canvas");
-  stage.append(canvas);
+  const column = el("div", "column");
 
-  const dock = el("footer", "dock");
-  const titleBlock = el("div", "title-block");
-  const startBtn = button("primary");
-  const titleRow = el("div", "row");
-  const usuBtn = button("");
-  const namiBtn = button("");
-  titleRow.append(usuBtn, namiBtn);
-  const locked = el("p", "locked");
-  const fiction = el("p", "fiction");
-  titleBlock.append(startBtn, titleRow, locked, fiction);
-  const guide = el("div", "guide");
-  const guideText = el("p");
-  const guideSkip = button("");
-  const guideNext = button("");
-  guide.append(guideText, guideSkip, guideNext);
-  guide.hidden = true;
-  const timeline = el("div", "timeline");
-  const notes = el("p", "notes");
-  const scrub = document.createElement("input");
-  scrub.type = "range";
-  scrub.min = "0";
-  scrub.step = "0.1";
-  scrub.className = "scrub";
-  const wave = el("p", "wave");
-  const coming = el("p", "coming");
+  const hud = el("header", "hud");
+  const ki = el("div", "ki");
+  ki.dataset.testid = "hud-ki";
+  const lantern = el("span", "emb");
+  lantern.textContent = "灯";
+  const kiValue = el("b");
+  const pips = el("span", "pips");
+  ki.append(lantern, kiValue, pips);
+  const wave = el("div", "wave");
+  wave.dataset.testid = "hud-wave";
+  const dots = [0, 1, 2, 3].map(() => el("i"));
+  const waveText = el("span");
+  wave.append(...dots, waveText);
+  const codexBtn = button("icon-btn");
+  codexBtn.dataset.testid = "btn-codex";
+  const settingsBtn = button("icon-btn");
+  settingsBtn.dataset.testid = "btn-settings";
+  hud.append(ki, wave, codexBtn, settingsBtn);
+
+  const band = el("div", "band copy");
+  band.dataset.testid = "band";
+  const w4pic = el("span", "w4-pic");
+  w4pic.hidden = true;
+  w4pic.append(yokaiSvg("jinou", 26));
+  const bandText = el("p");
+  bandText.dataset.testid = "tut-line";
+  const tutSkip = button("");
+  tutSkip.dataset.testid = "tut-skip";
+  band.append(w4pic, bandText, tutSkip);
+
+  const hall = el("div", "hall");
+  hall.dataset.testid = "hall";
+  const canvas = el("canvas");
+  const tokoLabel = el("div", "toko-label");
+  tokoLabel.dataset.testid = "hall-tokonoma-label";
+  const toko = el("div", "toko");
+  toko.dataset.testid = "hall-tokonoma";
+  const bandGlow = el("div", "band-glow");
+  bandGlow.dataset.testid = "band-glow";
+  bandGlow.hidden = true;
+  const tutPointer = el("div", "tut-pointer");
+  tutPointer.dataset.testid = "tut-pointer";
+  tutPointer.hidden = true;
+  const leakFly = el("div", "leak-fly");
+  leakFly.hidden = true;
+  const smokeTag = el("div", "smoke-tag");
+  smokeTag.hidden = true;
+  tutPointer.innerHTML = '<svg viewBox="0 0 54 62" width="54" height="62"><path d="M20 6 Q24 2 28 6 L28 28 L40 30 Q48 32 46 42 L42 56 L18 56 L8 40 Q6 34 12 34 L18 38 Z" fill="#F7F4EC" stroke="#1E1C1A" stroke-width="2.4"/></svg>';
+  hall.append(canvas, tokoLabel, toko, bandGlow, tutPointer, smokeTag, leakFly);
+  band.addEventListener("click", () => handlers.onBand());
+
+  const lines = el("div", "lines");
   const censerRows = [0, 1].map((censer) => {
-    const row = el("div", "censer");
-    const label = el("span", "censer-label");
-    const slots = el("div", "slots");
-    const buttons = [];
+    const row = el("div", "line");
+    const emb = el("div", "emb");
+    emb.textContent = censer === 0 ? "壱" : "弐";
+    row.append(emb);
+    const slots = [];
     const links = [];
     for (let i = 0; i < 4; i++) {
       const slot = button("slot");
-      const slotName = el("span", "slot-name");
-      const slotMark = el("span", "slot-mark");
-      const slotMeter = el("i", "meter");
-      slot.append(slotName, slotMark, slotMeter);
-      slot.addEventListener("click", () => handlers.onSlot(censer, i));
-      slot.addEventListener("contextmenu", (event) => {
-        event.preventDefault();
-        handlers.onClear();
-      });
-      buttons.push({ slot, slotName, slotMark, slotMeter });
-      slots.append(slot);
+      slot.dataset.testid = `slot-${censer === 0 ? "a" : "b"}${i + 1}`;
+      const name = el("b");
+      const mark = el("small");
+      slot.append(name, mark);
+      slots.push({ slot, name, mark });
+      row.append(slot);
       if (i < 3) {
         const link = el("span", "link");
         links.push(link);
-        slots.append(link);
+        row.append(link);
       }
     }
-    row.classList.add(censer === 0 ? "censer-a" : "censer-b");
-    row.append(label, slots);
-    return { row, label, buttons, links };
+    lines.append(row);
+    return { emb, slots, links };
   });
-  const palette = el("div", "palette");
-  const cards = incenseIds.map((id) => {
-    const card = button("card");
-    const name = el("span", "card-name");
-    const desc = el("span", "card-desc");
-    const count = el("span", "card-count");
-    card.append(name, desc, count);
-    card.addEventListener("click", () => handlers.onSelect(id));
-    palette.append(card);
-    return { id, card, name, desc, count };
-  });
-  const charmRow = el("div", "row");
-  const toolLine = el("p", "tools");
-  const actions = el("div", "row");
-  const undo = button("");
-  const remove = button("");
-  const burn = button("primary seal");
-  const pause = button("");
-  const speed = button("");
-  const skip = button("");
-  const replay = button("");
-  const backSummary = button("");
-  const advance = button("primary");
-  const copy = button("");
-  const same = button("");
-  const fresh = button("");
-  const toTitle = button("");
-  actions.append(undo, remove, burn, pause, speed, skip, replay, backSummary, advance, copy, same, fresh, toTitle);
-  const hand = el("div", "hand");
-  const hint = el("p", "hint");
-  const summary = el("div", "summary");
-  const offer = el("div", "offer");
-  const result = el("div", "result");
-  summary.hidden = true;
-  offer.hidden = true;
-  result.hidden = true;
-  const overlay = el("div", "overlay");
-  overlay.hidden = true;
-  const handTools = el("div", "hand-tools");
-  handTools.append(actions, charmRow, toolLine);
-  hand.append(handTools, palette, burn);
-  board.append(
-    canvas,
-    header,
-    guide,
-    wave,
-    coming,
-    timeline,
-    notes,
-    scrub,
-    censerRows[0].row,
-    censerRows[1].row,
-    hand,
-    hint,
-    summary,
-    offer,
-    result,
-    titleBlock,
-    overlay,
-  );
-  scaler.append(board);
-  app.append(sideL, scaler, sideR);
-  root.replaceChildren(app);
 
+  const charms = el("div", "chips");
   const charmButtons = new Map();
-
-  function labels() {
-    title.textContent = t("game.title");
-    kiLabel.textContent = t("proto.remaining");
-    startBtn.textContent = t("title.start");
-    codexBtn.textContent = t("title.codex");
-    settingsBtn.textContent = t("title.settings");
-    fiction.textContent = t("title.fiction");
-    usuBtn.textContent = t("proto.diffUsu");
-    namiBtn.textContent = t("proto.diffNami");
-    undo.textContent = t("proto.undo");
-    remove.textContent = t("proto.remove");
-    burn.textContent = t("proto.burnBtn");
-    skip.textContent = t("proto.skip");
-    replay.textContent = t("proto.replay");
-    backSummary.textContent = t("proto.backSummary");
-    copy.textContent = t("proto.copy");
-    same.textContent = t("proto.sameSeed");
-    fresh.textContent = t("proto.fresh");
-    toTitle.textContent = t("proto.toTitle");
-    guideSkip.textContent = t("guide.skip");
-    guideNext.textContent = t("guide.next");
-    lang.textContent = t(handlers.getLanguage() === "ja" ? "hud.lang.toEn" : "hud.lang.toJa");
-    for (const card of cards) {
-      card.name.textContent = t(`incense.${card.id}.name`);
-      card.desc.textContent = t(`incense.${card.id}.desc`);
-    }
-    censerRows[0].label.textContent = t("proto.censerA");
-    censerRows[1].label.textContent = t("proto.censerB");
-    offer.dataset.key = "";
-    summary.dataset.key = "";
-    summary.replaceChildren();
-    result.replaceChildren();
-    overlay.dataset.key = "";
+  for (const id of ["iri", "machi", "kaeri"]) {
+    const node = button("");
+    node.dataset.testid = `charm-${id}`;
+    charmButtons.set(id, node);
+    charms.append(node);
   }
+  const removeBtn = button("");
+  removeBtn.dataset.testid = "btn-remove";
+  charms.append(removeBtn);
 
-  function update(state) {
-    const onTitle = state.mode === "title";
-    const editing = state.mode === "prep";
-    const playing = state.mode === "burn" || state.mode === "replay";
-    kicker.textContent = onTitle ? "" : `${state.difficulty === "usu" ? t("proto.diffUsu") : t("proto.diffNami")} · ${state.wave}/4`;
-    kiValue.textContent = String(state.kiShown);
-    phaseValue.textContent =
-      state.mode === "prep"
-        ? t("proto.prep")
-        : state.mode === "burn"
-          ? t("proto.burn")
-          : state.mode === "summary"
-            ? t("proto.summary")
-            : state.mode === "reward"
-              ? t("proto.rewardTitle")
-        : state.mode === "replay"
-          ? t("proto.replay")
-          : state.mode === "title"
-            ? t("proto.diffUsu")
-            : state.runResult === "win"
-              ? t("proto.win")
-              : t("proto.lose");
-    phaseLabel.textContent = playing ? `${state.clock} ${t("proto.clock")}` : "";
-    phaseLabel.classList.toggle("is-guide", state.guideId === "t11");
-    titleBlock.hidden = !onTitle;
-    titleRow.hidden = !state.showDifficulty;
-    usuBtn.classList.toggle("is-on", state.difficulty === "usu");
-    namiBtn.classList.toggle("is-on", state.difficulty === "nami");
-    namiBtn.disabled = !state.namiUnlocked;
-    namiBtn.textContent = state.namiUnlocked ? t("proto.diffNami") : `${t("title.lockMark")} ${t("proto.diffNami")}`;
-    locked.hidden = state.namiUnlocked || !onTitle;
-    locked.textContent = t("title.locked");
-    wave.hidden = onTitle;
-    coming.hidden = onTitle || state.mode === "reward" || state.mode === "result";
-    timeline.hidden = onTitle || state.mode === "reward" || state.mode === "result";
-    notes.hidden = state.mode !== "replay";
-    scrub.hidden = state.mode !== "replay";
-    censerRows[0].row.hidden = onTitle;
-    censerRows[1].row.hidden = onTitle;
-    palette.hidden = onTitle;
-    charmRow.hidden = onTitle;
-    toolLine.hidden = onTitle;
-    wave.textContent = `${t("proto.waveOf")} ${state.wave}/4`;
-    coming.textContent = `${t("proto.coming")}: ${state.coming}`;
-    paintTimeline(state);
-    paintGuide(state);
-    notes.textContent = (state.replayNotes || []).join("  ");
-    if (state.mode === "replay" && state.battle) {
-      scrub.max = String(state.battle.t);
-      if (document.activeElement !== scrub) scrub.value = String(state.playT);
-    }
-    for (let c = 0; c < 2; c++) {
-      for (let i = 0; i < 4; i++) {
-        const slot = state.slots[c][i];
-        const buttonEl = censerRows[c].buttons[i].slot;
-        const live = (state.slotLive || []).find((row) => row.censer === c && row.index === i);
-        buttonEl.disabled = !editing;
-        buttonEl.classList.toggle("is-selected", state.selectedCenser === c && state.selectedSlot === i);
-        buttonEl.classList.toggle("is-guide", (state.guideId === "t3" && state.guideSlot?.censer === c && state.guideSlot?.index === i) || (state.guideId === "t5" && c === 0 && i < 2));
-        buttonEl.classList.toggle("is-wait", !!live?.wait);
-        buttonEl.classList.toggle("is-miss", !!live?.miss);
-        buttonEl.classList.toggle("is-unfired", !!live?.unfired);
-        const name = censerRows[c].buttons[i].slotName;
-        const mark = censerRows[c].buttons[i].slotMark;
-        const meter = censerRows[c].buttons[i].slotMeter;
-        if (!slot) name.textContent = `${i + 1}  ${t("proto.empty")}`;
-        else {
-          const charm = slot.charm ? ` · ${t(`charm.${slot.charm}.name`)}` : "";
-          const symbol = t(`sei.mark.${incenseSei(slot.inc)}`);
-          name.textContent = `${symbol} ${t(`incense.${slot.inc}.name`)}${charm}`;
-        }
-        mark.textContent = live?.douse ? "×2" : live?.wait ? `${live.wait}` : live?.miss ? t("proto.miss") : live?.unfired ? "×" : live?.seal ? t("proto.seal") : "";
-        meter.style.width = live?.meter != null ? `${Math.round(live.meter * 100)}%` : "0%";
-      }
-      for (let i = 0; i < 3; i++) {
-        const mark = state.links[c][i];
-        const link = censerRows[c].links[i];
-        link.textContent = mark === "jo" ? t("proto.jo") : mark === "shoku" ? t("proto.shoku") : "";
-        link.title = mark === "shoku" ? t("proto.shokuMean") : "";
-        link.classList.toggle("is-jo", mark === "jo");
-        link.classList.toggle("is-shoku", mark === "shoku");
-      }
-    }
-    for (const card of cards) {
-      const left = (state.stock[card.id] || 0) - state.used[card.id];
-      card.count.textContent = String(Math.max(0, left));
-      card.card.disabled = !editing;
-      card.card.classList.toggle("is-selected", state.selectedInc === card.id);
-      card.card.classList.toggle("is-poor", left <= 0);
-      card.card.classList.toggle("is-guide", state.guideId === "t1" && card.id === "rin_fuse");
-    }
-    syncCharms(state, editing);
-    const toolNames = state.tools.map((id) => t(`tool.${id}.name`));
-    toolLine.textContent = `${t("proto.tools")}: ${toolNames.length ? toolNames.join(" · ") : t("proto.noneTools")}`;
-    undo.hidden = !editing;
-    undo.disabled = !state.canUndo;
-    remove.disabled = !editing || state.selectedSlot == null || !state.slots[state.selectedCenser][state.selectedSlot];
-    remove.hidden = onTitle;
-    burn.hidden = !editing;
-    burn.classList.toggle("is-guide", state.guideId === "t2");
-    pause.hidden = !playing;
-    speed.hidden = state.mode !== "burn";
-    skip.hidden = state.mode !== "burn";
-    replay.hidden = state.mode !== "summary";
-    backSummary.hidden = state.mode !== "replay";
-    advance.hidden = state.mode !== "summary";
-    advance.textContent = state.summaryNext === "reward" ? t("proto.toReward") : t("proto.toResult");
-    copy.hidden = state.mode !== "result";
-    same.hidden = state.mode !== "result";
-    fresh.hidden = state.mode !== "result";
-    toTitle.hidden = state.mode !== "result";
-    actions.hidden = onTitle;
-    pause.textContent = state.paused ? t("hud.resume") : t("hud.pause");
-    speed.textContent = `×${state.speed}`;
-    hint.hidden = !state.notice;
-    hint.textContent = state.notice || "";
-    sideLTitle.textContent = `${t("proto.waveOf")} ${state.wave}/4`;
-    sideLBody.textContent = `${t("proto.remaining")} ${state.kiShown}\n${t("proto.coming")}: ${state.coming}`;
-    const picked = state.selectedInc;
-    sideRTitle.textContent = picked ? t(`incense.${picked}.name`) : t("title.codex");
-    sideRBody.textContent = picked ? `${t(`sei.mark.${incenseSei(picked)}`)} ${t(`sei.${incenseSei(picked)}`)} — ${t(`incense.${picked}.desc`)}` : "";
-    sideRCodex.textContent = t("title.codex");
-    summary.hidden = state.mode !== "summary";
-    offer.hidden = state.mode !== "reward";
-    result.hidden = state.mode !== "result";
-    if (state.mode === "summary" && state.battle) fillSummary(summary, state.battle);
-    else summary.replaceChildren();
-    if (state.mode === "reward" && state.offer) fillOffer(offer, state);
-    else {
-      offer.replaceChildren();
-      offer.dataset.key = "";
-    }
-    if (state.mode === "result") fillResult(result, state);
-    else result.replaceChildren();
-    codexBtn.classList.toggle("is-guide", state.guideId === "t12");
-    paintOverlay(state);
-    if (dock.dataset.mode !== state.mode) {
-      dock.dataset.mode = state.mode;
-      const focus = state.mode === "summary" ? summary : state.mode === "reward" ? offer : state.mode === "result" ? result : null;
-      if (focus) focus.scrollIntoView({ block: "nearest" });
-    }
-  }
+  const hand = el("div", "hand");
+  const cards = el("div", "cards");
+  const cardNodes = incenseIds.map((id) => {
+    const card = button("card");
+    card.dataset.testid = `card-${id}`;
+    const name = el("b");
+    const badge = el("span", "badge");
+    card.append(name, badge);
+    cards.append(card);
+    card.addEventListener("click", () => handlers.onSelect(id));
+    return { id, card, name, badge };
+  });
+  const actions = el("div", "actions");
+  const undo = button("");
+  undo.dataset.testid = "btn-undo";
+  const burn = button("primary");
+  burn.dataset.testid = "btn-light";
+  actions.append(undo, burn);
+  hand.append(cards, actions);
 
-  function paintGuide(state) {
-    guide.hidden = !state.guideId;
-    if (!state.guideId) {
-      guideText.textContent = "";
-      return;
-    }
-    guide.dataset.step = state.guideId;
-    guideText.textContent = t(`guide.${state.guideId}`);
-    guideSkip.hidden = state.guideId !== "t5";
-    guideNext.hidden = state.guideId !== "t13";
-    summary.classList.toggle("is-guide", state.guideId === "t4" || state.guideId === "t8");
-    offer.classList.toggle("is-guide", state.guideId === "t9");
-    timeline.classList.toggle("is-guide", state.guideId === "t6");
-  }
+  const burnbar = el("div", "ctrl");
+  burnbar.dataset.testid = "battle-ctrl";
+  const pause = button("");
+  pause.dataset.testid = "btn-pause";
+  const speed = button("");
+  speed.dataset.testid = "btn-speed";
+  const skip = button("");
+  skip.dataset.testid = "btn-skip";
+  burnbar.append(pause, speed, skip);
 
-  function paintTimeline(state) {
-    const key = (state.timeline || []).map((mark) => `${mark.yokai}@${mark.left}`).join("|");
-    if (timeline.dataset.key === key) return;
-    timeline.dataset.key = key;
-    timeline.replaceChildren();
-    for (const mark of state.timeline || []) {
-      const pip = el("span", "pip");
-      pip.style.left = `${mark.left}%`;
-      pip.textContent = mark.seen ? mark.name : "·";
-      pip.title = mark.name;
-      if (mark.yokai === "maihogo") pip.dataset.yokai = "maihogo";
-      timeline.append(pip);
-    }
-  }
+  const pad = el("div", "pad");
+  const mask = el("div", "tut-mask");
+  mask.dataset.testid = "tut-mask";
+  mask.hidden = true;
+  column.append(hud, band, hall, lines, charms, hand, burnbar, pad, mask);
 
-  function paintOverlay(state) {
-    overlay.hidden = !state.overlay;
-    if (!state.overlay) {
-      overlay.replaceChildren();
-      overlay.dataset.key = "";
-      return;
-    }
-    const key = `${state.overlay}:${state.codexTab}:${handlers.getLanguage()}:${state.overlayStamp}`;
-    if (overlay.dataset.key === key) return;
-    overlay.dataset.key = key;
-    overlay.replaceChildren();
-    const panel = el("div", "panel");
-    if (state.overlay === "codex") panel.append(codexPanel(state));
-    else panel.append(settingsPanel(state));
-    overlay.append(panel);
-  }
+  const summary = el("section", "sheet copy");
+  summary.dataset.testid = "sheet-summary";
+  summary.hidden = true;
+  const reward = el("section", "sheet copy");
+  reward.dataset.testid = "sheet-reward";
+  reward.hidden = true;
+  const w4 = el("section", "sheet copy");
+  w4.dataset.testid = "sheet-w4";
+  w4.hidden = true;
+  const w4Title = el("h2");
+  const w4Pic = el("div", "w4-boss");
+  const w4Cards = el("div", "row");
+  const w4p1 = el("p");
+  const w4p2 = el("p");
+  w4Cards.append(w4p1, w4p2);
+  const w4Hollow = el("p");
+  const w4Wait = el("p");
+  const w4Ok = button("primary");
+  w4Ok.dataset.testid = "btn-w4-ok";
+  w4.append(w4Title, w4Pic, w4Cards, w4Hollow, w4Wait, w4Ok);
 
-  function syncCharms(state, editing) {
-    const ids = state.charms.join("|");
-    if (charmRow.dataset.ids !== ids) {
-      charmRow.dataset.ids = ids;
-      charmRow.replaceChildren();
-      charmButtons.clear();
-      for (const id of state.charms) {
-        const buttonEl = button("charm");
-        buttonEl.addEventListener("click", () => handlers.onCharm(id));
-        charmRow.append(buttonEl);
-        charmButtons.set(id, buttonEl);
-      }
-    }
-    for (const [id, buttonEl] of charmButtons) {
-      buttonEl.textContent = t(`charm.${id}.name`);
-      buttonEl.disabled = !editing;
-      const selected = state.slots[state.selectedCenser]?.[state.selectedSlot];
-      buttonEl.classList.toggle("is-on", state.armedCharm === id || selected?.charm === id);
-      buttonEl.classList.toggle("is-guide", (state.guideId === "t7" && id === "iri") || (state.guideId === "t10" && id === "machi") || (state.guideId === "t10p" && id === "kaeri"));
-    }
-  }
+  const result = el("section", "result copy");
+  result.hidden = true;
+  const titleScreen = el("section", "title-screen");
+  const titleName = el("h1", "seal");
+  const pitch = el("p", "pitch copy");
+  const startBtn = button("primary");
+  startBtn.dataset.testid = "btn-start";
+  const lockRow = el("div", "lock-row");
+  const usuBtn = button("diff");
+  usuBtn.dataset.testid = "diff-usu";
+  const namiBtn = button("diff");
+  namiBtn.dataset.testid = "diff-nami";
+  lockRow.append(usuBtn, namiBtn);
+  const locked = el("p", "sub copy");
+  const fiction = el("p", "fiction");
+  const lang = button("icon-btn");
+  lang.dataset.testid = "btn-lang";
+  const titleCodex = button("icon-btn");
+  titleCodex.dataset.testid = "btn-codex";
+  const titleSettings = button("icon-btn");
+  titleSettings.dataset.testid = "btn-settings";
+  const titleTools = el("div", "row");
+  titleTools.append(lang, titleCodex, titleSettings);
+  titleScreen.append(titleName, pitch, startBtn, lockRow, locked, fiction, titleTools);
+  titleCodex.addEventListener("click", () => handlers.onCodex());
+  titleSettings.addEventListener("click", () => handlers.onSettings());
 
-  lang.addEventListener("click", () => handlers.onLanguage());
+  const rotate = el("section", "rotate");
+  rotate.hidden = true;
+  const rotateText = el("p", "pitch");
+  rotate.append(rotateText);
+
+  const overlay = el("section", "overlay copy");
+  overlay.hidden = true;
+
+  stage.append(column);
+  shell.append(panelL, stage, panelR, summary, reward, w4, result, titleScreen, rotate, overlay);
+  root.replaceChildren(shell);
+
   codexBtn.addEventListener("click", () => handlers.onCodex());
   settingsBtn.addEventListener("click", () => handlers.onSettings());
   startBtn.addEventListener("click", () => handlers.onStart());
   usuBtn.addEventListener("click", () => handlers.onDifficulty("usu"));
   namiBtn.addEventListener("click", () => handlers.onDifficulty("nami"));
-  guideSkip.addEventListener("click", () => handlers.onGuideSkip());
-  guideNext.addEventListener("click", () => handlers.onGuideNext());
+  lang.addEventListener("click", () => handlers.onLanguage());
+  tutSkip.addEventListener("click", () => handlers.onGuideSkip());
   undo.addEventListener("click", () => handlers.onUndo());
-  replay.addEventListener("click", () => handlers.onReplay());
-  backSummary.addEventListener("click", () => handlers.onBackSummary());
-  copy.addEventListener("click", () => handlers.onCopy());
-  toTitle.addEventListener("click", () => handlers.onTitle());
-  scrub.addEventListener("input", () => handlers.onScrub(Number(scrub.value)));
-  remove.addEventListener("click", () => handlers.onRemove());
   burn.addEventListener("click", () => handlers.onBurn());
   pause.addEventListener("click", () => handlers.onPause());
   speed.addEventListener("click", () => handlers.onSpeed());
   skip.addEventListener("click", () => handlers.onSkip());
-  advance.addEventListener("click", () => handlers.onAdvance());
-  same.addEventListener("click", () => handlers.onSameSeed());
-  fresh.addEventListener("click", () => handlers.onFresh());
+  removeBtn.addEventListener("click", () => handlers.onRemove());
+  w4Ok.addEventListener("click", () => handlers.onW4Ok());
+  mask.addEventListener("pointerdown", (event) => event.preventDefault());
+  for (const [id, node] of charmButtons) node.addEventListener("click", () => handlers.onCharm(id));
+  censerRows.forEach((row, censer) => {
+    row.slots.forEach((slot, index) => slot.slot.addEventListener("click", () => handlers.onSlot(censer, index)));
+  });
+
+  function labels() {
+    titleName.textContent = t("game.title");
+    pitch.textContent = t("title.pitch");
+    startBtn.textContent = t("title.start");
+    fiction.textContent = t("title.fiction");
+    locked.textContent = t("diff.nami.locked");
+    usuBtn.textContent = `${t("proto.diffUsu")} ${t("diff.usu.sub")}`;
+    lang.textContent = getLanguage() === "ja" ? "EN" : "日本";
+    codexBtn.textContent = t("title.codex");
+    settingsBtn.textContent = t("title.settings");
+    titleCodex.textContent = t("title.codex");
+    titleSettings.textContent = t("title.settings");
+    undo.textContent = t("btn.undo");
+    burn.textContent = t("btn.light");
+    skip.textContent = t("btn.skipWave");
+    tutSkip.textContent = t("tut.skip");
+    removeBtn.textContent = t("proto.remove");
+    w4Ok.textContent = t("w4.ok");
+    rotateText.textContent = t("rotate.msg");
+    for (const card of cardNodes) card.name.textContent = t(`incense.${card.id}.name`);
+    for (const [id, node] of charmButtons) node.textContent = t(`charm.${id}.name`);
+    censerRows[0].emb.textContent = t("censer.1");
+    censerRows[1].emb.textContent = t("censer.2");
+  }
+
+  function placeCue(state) {
+    const show = !!state.showGlow;
+    bandGlow.hidden = !show;
+    tutPointer.hidden = !show;
+    smokeTag.hidden = !state.smokeTag;
+    smokeTag.textContent = state.smokeTag || "";
+    const h = hall.clientHeight || 1;
+    const laneH = Math.max(40, h - 92);
+    const y0 = 30 + ((30 - 16) / 100) * laneH;
+    const y1 = 30 + ((30 + 16) / 100) * laneH;
+    if (show) {
+      bandGlow.style.left = "15%";
+      bandGlow.style.width = "70%";
+      bandGlow.style.top = `${y0}px`;
+      bandGlow.style.height = `${Math.max(28, y1 - y0)}px`;
+      const span = Math.max(28, y1 - y0);
+      const tip = y0 + Math.min(span - 14, Math.max(20, span * 0.72));
+      tutPointer.style.left = "22%";
+      tutPointer.style.top = `${tip - 6}px`;
+    }
+    if (state.smokeTag) {
+      smokeTag.style.left = "16%";
+      smokeTag.style.top = `${Math.max(4, y0 - 11)}px`;
+    }
+  }
+
+  function markTarget(id) {
+    shell.querySelectorAll("[data-tut-target]").forEach((node) => {
+      node.classList.remove("is-tut");
+      node.removeAttribute("data-tut-target");
+    });
+    if (!id) return;
+    const node = shell.querySelector(`[data-testid="${id}"]`);
+    if (!node) return;
+    node.classList.add("is-tut");
+    node.dataset.tutTarget = "1";
+  }
+
+  let last = null;
+  function update(state) {
+    last = state;
+    const playing = state.mode === "burn" || state.mode === "replay";
+    const editing = state.mode === "prep";
+    const onTitle = state.mode === "title";
+    column.classList.toggle("is-battle", playing);
+    column.hidden = onTitle || state.mode === "result" || shell.dataset.mode === "rotate";
+    titleScreen.hidden = !onTitle || shell.dataset.mode === "rotate";
+    rotate.hidden = shell.dataset.mode !== "rotate";
+    kiValue.textContent = String(Math.max(0, state.kiShown));
+    pips.replaceChildren();
+    const full = state.kiFull || 12;
+    const shown = Math.max(0, state.kiShown);
+    for (let i = 0; i < Math.min(full, 12); i++) {
+      const pip = el("i");
+      if (i >= shown) pip.className = "off";
+      pips.append(pip);
+    }
+    dots.forEach((dot, index) => {
+      dot.className = index < state.wave - 1 ? "done" : index === state.wave - 1 && !onTitle ? "now" : "";
+    });
+    waveText.textContent = onTitle ? "" : `${state.wave}/4`;
+    band.classList.toggle("is-tut", !!state.tutTarget);
+    bandText.textContent = state.band || "";
+    const ja = getLanguage() !== "en";
+    tokoLabel.classList.toggle("is-en", !ja);
+    tokoLabel.replaceChildren();
+    if (ja) {
+      for (const ch of "床の間") {
+        const bit = el("span");
+        bit.textContent = ch;
+        tokoLabel.append(bit);
+      }
+    } else tokoLabel.textContent = "Alcove";
+    tutSkip.hidden = !state.tutMask && state.tutBeat !== "c1" && state.tutBeat !== "c3";
+    mask.hidden = !state.tutMask;
+    w4pic.hidden = !state.w4Short;
+    placeCue(state);
+
+    censerRows.forEach((row, censer) => {
+      row.slots.forEach((slot, index) => {
+        const placed = state.slots[censer][index];
+        slot.name.textContent = placed ? t(`incense.${placed.inc}.name`) : String(index + 1);
+        slot.mark.textContent = placed?.charm ? t(`charm.${placed.charm}.name`) : "";
+        slot.slot.classList.toggle("is-on", state.selectedCenser === censer && state.selectedSlot === index);
+        slot.slot.disabled = playing;
+      });
+      row.links.forEach((link, index) => {
+        const kind = state.links[censer]?.[index];
+        link.textContent = kind === "jo" ? "乗" : kind === "shoku" ? "食" : "";
+        link.dataset.testid = `${censer === 0 ? "mark-a" : "mark-b"}${index + 1}`;
+        link.onclick = () => handlers.onMark();
+      });
+    markTarget(state.tutTarget);
+    });
+    const owned = incenseIds.filter((id) => (state.stock[id] || 0) > 0 || (state.used[id] || 0) > 0);
+    for (const card of cardNodes) {
+      const count = (state.stock[card.id] || 0) - (state.used[card.id] || 0);
+      const have = owned.includes(card.id) || count > 0;
+      card.card.hidden = !have;
+      card.badge.textContent = have ? `×${Math.max(0, count)}` : "";
+      card.card.classList.toggle("is-selected", state.selectedInc === card.id);
+      card.card.classList.toggle("is-empty", count <= 0);
+      card.card.disabled = !editing;
+    }
+    const ghosts = 8 - cardNodes.filter((card) => !card.card.hidden).length;
+    cards.querySelectorAll(".ghost").forEach((node) => node.remove());
+    for (let i = 0; i < ghosts; i++) {
+      const ghost = el("div", "ghost");
+      ghost.textContent = "？";
+      cards.append(ghost);
+    }
+    for (const [id, node] of charmButtons) {
+      node.hidden = !(state.charms || []).includes(id);
+      node.classList.toggle("is-on", state.armedCharm === id);
+      node.disabled = !editing;
+    }
+    removeBtn.hidden = !(editing && state.selectedSlot != null && state.slots[state.selectedCenser]?.[state.selectedSlot]);
+    undo.disabled = !state.canUndo || !editing;
+    burn.disabled = !editing;
+    pause.textContent = state.paused ? t("btn.resume") : t("btn.pause");
+    speed.textContent = state.speed === 2 ? "▶ ×1" : "▶▶ ×2";
+    panelL.hidden = shell.dataset.mode !== "pc" || onTitle || state.mode === "result";
+    panelR.hidden = panelL.hidden;
+    panelLTitle.textContent = t("band.next");
+    panelLBody.textContent = state.coming || "";
+    panelRTitle.textContent = state.selectedInc ? t(`incense.${state.selectedInc}.name`) : t("proto.prep");
+    panelRBody.textContent = state.selectedInc ? t(`incense.${state.selectedInc}.desc`) : "";
+
+    const sheetOpen = state.mode === "summary" || state.mode === "reward" || state.w4Open;
+    for (const node of [lines, charms, hand, burnbar]) node.setAttribute("aria-hidden", sheetOpen ? "true" : "false");
+    summary.hidden = state.mode !== "summary";
+    reward.hidden = state.mode !== "reward";
+    w4.hidden = !state.w4Open;
+    if (state.mode === "summary" && state.battle) fillSummary(summary, state);
+    if (state.mode === "reward" && state.offer) fillOffer(reward, state);
+    if (state.w4Open) {
+      w4Title.textContent = t("w4.title");
+      w4Pic.replaceChildren(yokaiSvg("jinou", 72));
+      w4p1.textContent = t("w4.p1");
+      w4p2.textContent = t("w4.p2");
+      w4Hollow.textContent = t("w4.hollow");
+      w4Wait.textContent = t("w4.wait");
+      w4Ok.textContent = t("w4.ok");
+    }
+    result.hidden = state.mode !== "result";
+    if (state.mode === "result") fillResult(result, state);
+    lockRow.hidden = !state.showDifficulty;
+    locked.hidden = !state.showDifficulty || state.namiUnlocked;
+    usuBtn.classList.toggle("is-on", state.difficulty === "usu");
+    namiBtn.disabled = !state.namiUnlocked;
+    namiBtn.classList.toggle("is-on", state.difficulty === "nami");
+    namiBtn.replaceChildren();
+    if (!state.namiUnlocked) namiBtn.append(lockSvg());
+    namiBtn.append(document.createTextNode(`${state.namiUnlocked ? t("proto.diffNami") : t("proto.diffNami")} ${t("diff.nami.sub")}`));
+    if (state.kiDrop && (state.mode === "burn" || state.mode === "replay")) {
+      leakFly.hidden = false;
+      leakFly.textContent = state.kiDrop;
+    } else leakFly.hidden = true;
+    overlay.hidden = !state.overlay;
+    if (state.overlay === "codex") overlay.replaceChildren(codexPanel(state));
+    else if (state.overlay === "settings") overlay.replaceChildren(settingsPanel(state));
+    if (state.tutTarget) markTarget(state.tutTarget);
+  }
+
+  let framing = false;
   function layout() {
-    const width = app.clientWidth;
-    const height = app.clientHeight;
-    if (width < 20 || height < 20) return;
-    const scale = Math.min(width / 540, height / 960);
-    const boardW = 540 * scale;
-    const boardH = 960 * scale;
-    scaler.style.width = `${boardW}px`;
-    scaler.style.height = `${boardH}px`;
-    scaler.style.left = `${(width - boardW) / 2}px`;
-    scaler.style.top = `${(height - boardH) / 2}px`;
-    board.style.transform = `scale(${scale})`;
-    app.classList.toggle("show-sides", width - boardW >= 320);
+    if (framing) return;
+    framing = true;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const pc = w >= 900 && w / h >= 1.2;
+    const rotateMode = !pc && w > h && h < 500;
+    const s = pc ? Math.min(1.6, Math.max(1, h / 900)) : 1;
+    const colW = pc ? 430 : w;
+    const colH = pc ? h / s : h;
+    const narrow = colW < 375;
+    const wide = colW >= 415;
+    const compact = colH < 760;
+    const m = narrow ? 8 : wide ? 16 : 12;
+    const emb = narrow ? 36 : 40;
+    const link = narrow ? 10 : 12;
+    let slot = Math.floor((colW - 2 * m - emb - 6 - 3 * link) / 4);
+    slot = Math.min(80, Math.max(44, slot));
+    if (compact) slot = Math.min(slot, 60);
+    const lines = slot * 2 + 20;
+    const ctrl = compact ? 52 : 56;
+    const pad = compact ? 12 : 20;
+    const cardh = compact ? 56 : 68;
+    column.style.setProperty("--m", `${m}px`);
+    column.style.setProperty("--hud", `${compact ? 48 : 52}px`);
+    column.style.setProperty("--band", `${compact ? 44 : 48}px`);
+    column.style.setProperty("--emb", `${emb}px`);
+    column.style.setProperty("--link", `${link}px`);
+    column.style.setProperty("--slot", `${slot}px`);
+    column.style.setProperty("--lines", `${lines}px`);
+    column.style.setProperty("--cardh", `${cardh}px`);
+    column.style.setProperty("--hand", `${cardh * 2 + 8}px`);
+    column.style.setProperty("--chip", `${compact ? 46 : 48}px`);
+    column.style.setProperty("--ctrl", `${ctrl}px`);
+    column.style.setProperty("--pad", `${pad}px`);
+    column.style.setProperty("--light", `${narrow ? 84 : wide ? 100 : 92}px`);
+    shell.style.setProperty("--s", String(s));
+    shell.dataset.mode = rotateMode ? "rotate" : pc ? "pc" : "phone";
+    const visual = pc ? 430 * s : w;
+    const gap = Math.max(0, (w - visual) / 2);
+    const panelW = Math.min(360, gap - 40);
+    const showPanels = pc && gap >= 300 && panelW >= 160;
+    panelL.style.display = showPanels ? "block" : "none";
+    panelR.style.display = showPanels ? "block" : "none";
+    panelL.style.width = `${panelW}px`;
+    panelR.style.width = `${panelW}px`;
+    panelL.style.left = "16px";
+    panelR.style.right = "16px";
+    framing = false;
+    if (last) update(last);
   }
 
   onLanguage(labels);
   labels();
-  new ResizeObserver(() => layout()).observe(app);
+  new ResizeObserver(() => {
+    layout();
+    handlers.onFit?.();
+  }).observe(shell);
   layout();
-  return { canvas, update, layout };
+  return { canvas, hall, update, layout };
 }
 
-function fillSummary(node, battle) {
-  const key = `${getLanguage()}|${battle.t}:${battle.ki}:${battle.leaks.length}`;
+function fillSummary(node, state) {
+  const battle = state.battle;
+  const before = Math.max(0, battle.kiBefore);
+  const after = Math.max(0, battle.ki);
+  const key = `${getLanguage()}|${before}:${after}:${battle.leaks.length}:${state.summaryNext}`;
   if (node.dataset.key === key && node.childElementCount) return;
   node.dataset.key = key;
   node.replaceChildren();
   const title = el("h2");
-  title.textContent = t("proto.summary");
+  const leaked = battle.leaks.length;
+  title.textContent = after <= 0 ? t("res.lose") : leaked ? t("sum.passed") : t("sum.cleared");
   const line = el("p");
   const purified = battle.events.filter((event) => event.type === "purify").length;
-  line.textContent = `${t("proto.purified")} ${purified} · ${t("proto.leaked")} ${battle.leaks.length} · ${t("proto.remaining")} ${battle.kiBefore}→${battle.ki}`;
-  const list = el("ul");
-  const leaks = battle.leaks.length ? battle.leaks : [{ kind: null }];
-  for (const leak of leaks) {
-    const item = el("li");
-    item.textContent = leak.kind ? t(`enemy.${leak.kind}.name`) : t("proto.none");
-    list.append(item);
+  const delta = before - after;
+  line.textContent = `${t("proto.purified")} ${purified} · ${t("proto.leaked")} ${leaked} · ${before} → ${after}${delta ? `（−${delta}）` : ""}`;
+  node.append(title, line);
+  if (state.exampleNote) {
+    const note = el("p");
+    note.textContent = state.exampleNote;
+    node.append(note);
   }
-  const bars = el("div", "bars");
-  const cap = el("p");
-  cap.textContent = t("proto.contrib");
-  bars.append(cap);
-  const max = Math.max(1, ...battle.contrib.map((row) => row.dmg));
-  for (const row of battle.contrib) {
-    const bar = el("div", "bar");
-    const label = el("span");
-    const marks = [row.miss ? t("proto.miss") : "", row.unfired ? t("proto.unfired") : ""].filter(Boolean).join(" ");
-    label.textContent = `${t(`incense.${row.inc}.name`)} ${formatAmount(row.dmg)}${marks ? " " + marks : ""}`;
-    const track = el("i");
-    track.style.width = `${Math.round((row.dmg / max) * 100)}%`;
-    bar.append(label, track);
-    if (row.miss || row.unfired) bar.classList.add("is-mark");
-    bars.append(bar);
+  if (state.orderNote) {
+    const note = el("p");
+    note.textContent = state.orderNote;
+    node.append(note);
   }
-  node.append(title, line, list, bars);
+  const row = el("div", "row");
+  const replay = button("");
+  replay.dataset.testid = "btn-replay";
+  replay.textContent = t("sum.replay");
+  replay.disabled = state.tutBeat === "s1";
+  replay.addEventListener("click", () => state.onReplay());
+  const next = button("primary");
+  next.dataset.testid = "btn-next";
+  next.textContent = state.summaryNext === "reward" ? t("sum.toReward") : t("sum.toResult");
+  next.addEventListener("click", () => state.onAdvance());
+  row.append(replay, next);
+  node.append(row);
 }
 
 function fillOffer(node, state) {
-  const key = `${getLanguage()}|${state.offer.ids.join("|")}`;
+  const key = `${getLanguage()}|${state.offer.ids.join("|")}|${state.picked}`;
   if (node.dataset.key === key && node.childElementCount) {
-    for (const card of node.querySelectorAll(".choice")) {
-      card.classList.toggle("is-selected", card.dataset.id === state.picked);
-    }
+    node.querySelectorAll(".choice").forEach((card) => card.classList.toggle("is-on", card.dataset.id === state.picked));
     return;
   }
   node.dataset.key = key;
   node.replaceChildren();
   const title = el("h2");
-  title.textContent = t("proto.rewardTitle");
-  node.append(title);
+  title.textContent = t("rew.title");
+  const choices = el("div", "choices");
   state.offer.ids.forEach((id, index) => {
     const card = button("choice");
+    card.dataset.testid = `reward-${index}`;
     card.dataset.id = id;
+    const text = offerText(id, state.known);
     const name = el("b");
     const body = el("span");
-    const text = offerText(id, state.known);
     name.textContent = text.name;
     body.textContent = text.body;
     card.append(name, body);
+    card.classList.toggle("is-on", id === state.picked);
     card.addEventListener("click", () => state.choose(index));
-    node.append(card);
+    choices.append(card);
   });
   const decide = button("primary");
-  decide.textContent = t("proto.decide");
+  decide.dataset.testid = "btn-confirm";
+  decide.textContent = t("rew.take");
   decide.addEventListener("click", () => state.confirm());
-  node.append(decide);
+  node.append(title, choices, decide);
 }
 
 function fillResult(node, state) {
+  node.dataset.testid = state.runResult === "win" ? "result-win" : "result-lose";
   node.replaceChildren();
+  const seal = el("div", `seal-mark ${state.runResult === "win" ? "win" : "lose"}`);
+  seal.textContent = getLanguage() === "en"
+    ? (state.runResult === "win" ? "✓" : "×")
+    : (state.runResult === "win" ? "祓" : "尽");
   const title = el("h2");
-  title.textContent = state.runResult === "win" ? t("proto.win") : t("proto.lose");
-  const line = el("p");
-  line.textContent = `${t("proto.remaining")} ${state.kiShown}`;
-  const record = el("p");
-  record.textContent = `${t("proto.sticks")} ${state.sticks} · ${t("proto.koku")} ${state.kokuSum} · ${t("proto.topIncense")} ${state.topIncense || t("proto.none")}`;
-  const best = el("p");
-  best.textContent = state.bestNew ? t("proto.best") : "";
-  const seed = el("p", "seed");
-  seed.textContent = `${t("proto.seed")} ${state.seedLabel}`;
-  const next = el("div", "row");
-  if (state.showDifficulty) {
-    const usu = button(state.nextDifficulty === "usu" ? "is-on" : "");
-    const nami = button(state.nextDifficulty === "nami" ? "is-on" : "");
-    usu.textContent = t("proto.diffUsu");
-    nami.textContent = state.namiUnlocked ? t("proto.diffNami") : `${t("title.lockMark")} ${t("proto.diffNami")}`;
-    nami.disabled = !state.namiUnlocked;
-    usu.classList.toggle("is-guide", state.guideId === "t13");
-    nami.classList.toggle("is-guide", state.guideId === "t13");
-    usu.addEventListener("click", () => state.chooseDifficulty("usu"));
-    nami.addEventListener("click", () => state.chooseDifficulty("nami"));
-    next.append(usu, nami);
+  title.textContent = state.runResult === "win" ? t("res.win") : t("res.lose");
+  const tiles = el("div", "stat-row");
+  for (const [label, value] of [
+    [t("res.waves"), `${state.wave}/4`],
+    [t("res.ki"), String(Math.max(0, state.kiShown))],
+    [t("res.purified"), String(state.purified || 0)],
+  ]) {
+    const tile = el("div");
+    const name = el("span");
+    name.textContent = label;
+    const num = el("b");
+    num.textContent = value;
+    tile.append(name, num);
+    tiles.append(tile);
   }
-  node.append(title, line, record, best, seed, next);
+  const reason = el("div", "reason-card");
+  if (state.runResult === "lose") {
+    const note = mainLoss(state.waveNotes);
+    const id = note?.reason || "burnt";
+    reason.append(yokaiSvg(note?.kind || "sumishizuku", 40));
+    const copy = el("div");
+    const why = el("b");
+    why.textContent = t(`cause.${id}`);
+    const fix = el("span");
+    fix.textContent = t(`cause.${id}.fix`);
+    copy.append(why, fix);
+    reason.append(copy);
+  } else reason.hidden = true;
+  const waves = el("div", "wave-chips");
+  for (const note of state.waveNotes || []) {
+    const chip = el("span");
+    if (note.delta > 0) chip.className = "hot";
+    chip.textContent = `${"一二三四"[note.wave - 1] || note.wave}（−${note.delta}）`;
+    waves.append(chip);
+  }
+  const stars = el("div", "stars");
+  stars.dataset.testid = "result-stars";
+  if (state.runResult === "win") {
+    const n = state.stars || 1;
+    const marks = el("div");
+    marks.style.color = "#a63a24";
+    marks.textContent = "★".repeat(n);
+    const dim = el("span");
+    dim.textContent = "★".repeat(3 - n);
+    dim.style.color = "#BEB8AE";
+    marks.append(dim);
+    const cond = el("p", "star-line");
+    const parts = [
+      [1, t("res.star1")],
+      [2, t("res.star2")],
+      [3, t("res.star3")],
+    ];
+    for (const [need, label] of parts) {
+      const bit = el("span", need <= n ? "on" : "off");
+      bit.textContent = label;
+      cond.append(bit, document.createTextNode(" "));
+    }
+    stars.append(marks, cond);
+  }
+  const nami = el("p", "sub");
+  nami.textContent = state.justUnlockedNami ? t("res.namiUnlocked") : "";
+  const again = button("primary");
+  again.dataset.testid = "btn-again";
+  again.textContent = t("res.again");
+  again.addEventListener("click", () => state.onFresh());
+  const row = el("div", "row");
+  const same = button("");
+  same.dataset.testid = "btn-retry-seed";
+  same.textContent = t("res.sameSeed");
+  same.addEventListener("click", () => state.onSame());
+  const titleBtn = button("");
+  titleBtn.dataset.testid = "btn-title";
+  titleBtn.textContent = t("res.title");
+  titleBtn.addEventListener("click", () => state.onTitle());
+  row.append(same, titleBtn);
+  const seed = el("p", "fiction");
+  seed.textContent = `${t("proto.seed")} ${state.seedLabel}`;
+  node.append(seal, title, tiles, stars, reason, waves, nami, again, row, seed);
+}
+
+function mainLoss(notes) {
+  let best = null;
+  for (const note of notes || []) {
+    if (!note.delta) continue;
+    if (!best || note.delta > best.delta || (note.delta === best.delta && note.wave >= best.wave)) best = note;
+  }
+  return best;
+}
+
+function yokaiSvg(kind, size) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 40 40");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("aria-hidden", "true");
+  const body = {
+    sumishizuku: '<ellipse cx="20" cy="22" rx="10" ry="13" fill="#2F4A6B"/><circle cx="16" cy="18" r="1.6" fill="#F7F4EC"/><circle cx="24" cy="18" r="1.6" fill="#F7F4EC"/>',
+    maihogo: '<path d="M8 28 L20 8 L32 26 L24 24 L30 34 L18 28 Z" fill="#1E1C1A"/><path d="M15 16 L18 18 M23 13 L26 16" stroke="#F7F4EC" stroke-width="1.2"/>',
+    shimobai: '<path d="M14 36 L16 16 Q20 6 24 16 L26 36 Z" fill="#1E1C1A"/><path d="M15 18 H18 M22 18 H25" stroke="#F7F4EC" stroke-width="1.2"/>',
+    uroomote: '<ellipse cx="20" cy="20" rx="12" ry="14" fill="#1E1C1A"/><path d="M12 18 Q20 22 28 18" fill="none" stroke="#F7F4EC" stroke-width="1.2"/>',
+    jinou: '<path d="M10 34 L12 16 Q20 4 28 16 L30 34 Z" fill="#1E1C1A"/><circle cx="20" cy="22" r="3" fill="#A63A24"/><path d="M14 16 H17 M23 16 H26" stroke="#F7F4EC" stroke-width="1.4"/>',
+  };
+  svg.innerHTML = body[kind] || body.sumishizuku;
+  return svg;
+}
+
+function lockSvg() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "18");
+  svg.setAttribute("height", "18");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = '<rect x="5" y="11" width="14" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11 V8 a4 4 0 0 1 8 0 V11" fill="none" stroke="currentColor" stroke-width="1.8"/>';
+  return svg;
 }
 
 function offerText(id, known) {
@@ -573,7 +692,7 @@ function codexPanel(state) {
     tabBtn.addEventListener("click", () => state.openTab(tab));
     tabs.append(tabBtn);
   }
-  const body = el("div", "codex-body");
+  const body = el("div", "body");
   const page = state.codexPage;
   if (!page || !page.rows.length) {
     const empty = el("p");
@@ -581,7 +700,7 @@ function codexPanel(state) {
     body.append(empty);
   } else {
     for (const row of page.rows) {
-      const item = el("p", row.known ? "" : "unknown");
+      const item = el("p");
       item.textContent = row.text;
       body.append(item);
     }
@@ -595,8 +714,12 @@ function codexPanel(state) {
 
 function settingsPanel(state) {
   const wrap = el("div", "settings");
+  const close = button("");
+  close.textContent = t("settings.close");
+  close.addEventListener("click", () => state.closeOverlay());
+  wrap.append(close);
   wrap.append(field(t("settings.lang"), [
-    choice(t("hud.lang.toJa") === "English" ? "日本語" : "日本語", state.settings.lang === "ja", () => state.setLang("ja")),
+    choice("日本語", state.settings.lang === "ja", () => state.setLang("ja")),
     choice("English", state.settings.lang === "en", () => state.setLang("en")),
   ]));
   wrap.append(field(t("settings.text"), [1, 1.25, 1.5].map((scale) =>
@@ -604,42 +727,14 @@ function settingsPanel(state) {
   )));
   wrap.append(check(t("settings.motion"), state.settings.reducedMotion, (on) => state.setFlag("reducedMotion", on)));
   wrap.append(check(t("settings.numbers"), state.settings.damageNumbers, (on) => state.setFlag("damageNumbers", on)));
-  wrap.append(field(t("settings.speed"), [1, 2].map((speed) =>
-    choice(`×${speed}`, state.settings.speed === speed, () => state.setSpeed(speed)),
-  )));
   wrap.append(check(t("settings.sound"), state.settings.sound, (on) => state.setFlag("sound", on)));
-  const seed = document.createElement("input");
-  seed.type = "text";
-  seed.value = state.seedDraft || "";
-  seed.addEventListener("input", () => state.setSeedDraft(seed.value));
-  const seedGo = button("");
-  seedGo.textContent = t("settings.seedGo");
-  seedGo.addEventListener("click", () => state.startSeed());
-  const seedRow = el("div", "row");
-  seedRow.append(seed, seedGo);
-  wrap.append(field(t("settings.seed"), [seedRow]));
-  const file = document.createElement("input");
-  file.type = "file";
-  file.accept = "application/json";
-  file.addEventListener("change", () => {
-    const chosen = file.files && file.files[0];
-    if (chosen) state.importFile(chosen);
-  });
-  const exp = button("");
-  exp.textContent = t("settings.export");
-  exp.addEventListener("click", () => state.exportSave());
   const reset = button("");
   reset.textContent = t("settings.resetTutorial");
   reset.addEventListener("click", () => state.resetGuide());
-  const row = el("div", "row");
-  row.append(exp, file, reset);
-  wrap.append(row);
+  wrap.append(reset);
   const credits = el("p");
   credits.textContent = t("settings.credits");
-  const close = button("");
-  close.textContent = t("settings.close");
-  close.addEventListener("click", () => state.closeOverlay());
-  wrap.append(credits, close);
+  wrap.append(credits);
   return wrap;
 }
 
@@ -665,11 +760,6 @@ function check(label, on, fn) {
   node.textContent = `${label}: ${on ? "on" : "off"}`;
   node.addEventListener("click", () => fn(!on));
   return node;
-}
-
-function formatAmount(amount) {
-  const value = amount / 100;
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
 function el(tag, className) {
