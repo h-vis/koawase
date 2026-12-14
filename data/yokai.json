@@ -1,0 +1,16 @@
+{
+  "sumishizuku": { "hp": 24, "speed": 6, "ki": 1, "weight": 1, "resist": { "bou": 0.5 } },
+  "maihogo": { "hp": 36, "speed": 14, "ki": 1, "weight": 1, "resist": { "bou": 1.5, "rin": 0.75 }, "flags": ["fly"] },
+  "shimobai": { "hp": 90, "speed": 7, "ki": 3, "weight": 1, "resist": { "rin": 0.5, "oki": 1.5 }, "flags": ["douse"], "douseMult": 2 },
+  "uroomote": { "hp": 45, "speed": 6, "ki": 2, "weight": 1, "resist": { "rin": 0.15, "bou": 0.15, "oki": 0.15, "tai": 0.15, "kou": 1.0 } },
+  "jinou": {
+    "hp": 110,
+    "speed": 4.5,
+    "ki": 6,
+    "weight": 2,
+    "resist": { "bou": 1.5, "rin": 0.5 },
+    "flags": ["boss"],
+    "stunMult": 0.5,
+    "phases": [{ "atHpRatio": 0.5, "resist": { "rin": 1.5, "bou": 0.5, "oki": 0.5 }, "speedMult": 1.15 }]
+  }
+}

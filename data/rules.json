@@ -1,0 +1,15 @@
+{
+  "id": "mvp-m0",
+  "tickPerKoku": 10,
+  "msPerKoku": 800,
+  "maxKoku": 120,
+  "ignite": "firstInBaseBand",
+  "incenseConsumed": false,
+  "linePersistsAcrossWaves": true,
+  "tools": {
+    "hiroguchiHalfAdd": 3,
+    "nagashinMode": "addAtIgnition",
+    "mamorizunaKi": 2,
+    "tsugibi": "virtualOkiFuseOnFirstIgnite"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "jo": [["bou", "oki"], ["oki", "rin"], ["rin", "tai"], ["tai", "kou"], ["kou", "bou"]],
+  "shoku": [["rin", "oki"], ["tai", "bou"], ["bou", "kou"]],
+  "mult": { "jo": 1.5, "joFromWatashi": 2.0, "shoku": 0.5 },
+  "watashiGivesFukusei": true,
+  "passHokaBlockedByShoku": true
+}

@@ -1,0 +1,19 @@
+{
+  "start": { "incense": { "rin_fuse": 3, "bou_okoshi": 2, "oki_watashi": 2 }, "charms": ["iri"], "tools": [] },
+  "incenseCap": 4,
+  "pool": {
+    "pack": { "amount": 2, "weightNew": 12, "weightOwned": 8 },
+    "charm": { "ids": ["machi", "kaeri"], "weight": 14 },
+    "tool": { "ids": ["tool_hiroguchi", "tool_nagashin", "tool_mamorizuna", "tool_tsugibi"], "weight": 6 }
+  },
+  "maxSameCategory": 2,
+  "guarantee": {
+    "uroomote": ["kou_fuse", "kou_watashi"],
+    "shimobai": ["oki_watashi", "oki_fuse"],
+    "maihogo": ["bou_okoshi", "rin_okoshi"]
+  },
+  "tutorialScript": [
+    ["pack:kou_fuse", "pack:tai_fuse", "tool:tool_mamorizuna"],
+    ["charm:machi", "charm:kaeri", "pack:oki_fuse"]
+  ]
+}

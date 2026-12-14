@@ -1,0 +1,5 @@
+{
+  "iri": { "mode": "wait", "condition": { "type": "inBandWeight", "min": 1 } },
+  "machi": { "mode": "wait", "condition": { "type": "inBandWeight", "min": 2 } },
+  "kaeri": { "mode": "return", "condition": { "type": "inBandWeight", "min": 1 }, "maxPerWave": 1 }
+}

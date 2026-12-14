@@ -1,0 +1,10 @@
+{
+  "rin_fuse": { "sei": "rin", "kind": "fuse", "burn": 4, "half": 16, "dps": 7, "target": { "type": "all" } },
+  "rin_okoshi": { "sei": "rin", "kind": "okoshi", "burn": 1, "half": 14, "burst": 22, "target": { "type": "all" } },
+  "bou_okoshi": { "sei": "bou", "kind": "okoshi", "burn": 1, "half": 10, "burst": 45, "target": { "type": "front", "n": 1 }, "stun": 1.5 },
+  "oki_fuse": { "sei": "oki", "kind": "fuse", "burn": 5, "half": 10, "dps": 7, "target": { "type": "front", "n": 2 }, "hoka": true },
+  "oki_watashi": { "sei": "oki", "kind": "watashi", "burn": 2, "half": 10, "dps": 2, "target": { "type": "all" }, "hoka": true, "passHoka": true },
+  "tai_fuse": { "sei": "tai", "kind": "fuse", "burn": 5, "half": 12, "dps": 2, "target": { "type": "all" }, "slow": 0.45 },
+  "kou_fuse": { "sei": "kou", "kind": "fuse", "burn": 4, "half": 12, "dps": 7, "target": { "type": "all" } },
+  "kou_watashi": { "sei": "kou", "kind": "watashi", "burn": 1, "half": 10, "dps": 1, "target": { "type": "all" } }
+}

@@ -1,0 +1,30 @@
+{
+  "timeScale": 1.0,
+  "corridor": {
+    "length": 100,
+    "censers": [{ "id": "A", "y": 30 }, { "id": "B", "y": 70 }],
+    "igniteHalf": 10
+  },
+  "difficulty": {
+    "usu": { "ki": 12, "hpMult": 0.75 },
+    "nami": { "ki": 10, "hpMult": 1.0 }
+  },
+  "waves": [
+    { "spawns": [{ "yokai": "sumishizuku", "at": 0, "count": 6, "gap": 1.2 }] },
+    { "spawns": [
+      { "yokai": "sumishizuku", "at": 0, "count": 4, "gap": 1.5 },
+      { "yokai": "maihogo", "at": 13, "count": 3, "gap": 1.0 }
+    ] },
+    { "spawns": [
+      { "yokai": "sumishizuku", "at": 0, "count": 5, "gap": 1.2 },
+      { "yokai": "shimobai", "at": 9, "count": 1 },
+      { "yokai": "maihogo", "at": 15, "count": 2, "gap": 1.0 }
+    ] },
+    { "spawns": [
+      { "yokai": "sumishizuku", "at": 0, "count": 4, "gap": 1.2 },
+      { "yokai": "maihogo", "at": 7, "count": 2, "gap": 1.0 },
+      { "yokai": "uroomote", "at": 10, "count": 1 },
+      { "yokai": "jinou", "at": 12, "count": 1 }
+    ] }
+  ]
+}
